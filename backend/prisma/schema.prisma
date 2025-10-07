@@ -1,0 +1,235 @@
+// Prisma Schema for Docker Admin
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  username      String    @unique @db.VarChar(50)
+  email         String    @unique @db.VarChar(100)
+  passwordHash  String    @map("password_hash") @db.VarChar(255)
+  role          String    @default("user") @db.VarChar(20)
+  avatarUrl     String?   @map("avatar_url") @db.VarChar(255)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  lastLogin     DateTime? @map("last_login")
+  isActive      Boolean   @default(true) @map("is_active")
+
+  projects      Project[]
+  schedules     Schedule[]
+  alerts        Alert[]
+  auditLogs     AuditLog[]
+  sessions      Session[]
+
+  @@map("users")
+}
+
+model Project {
+  id            Int       @id @default(autoincrement())
+  name          String    @unique @db.VarChar(100)
+  slug          String    @unique @db.VarChar(100)
+  description   String?   @db.Text
+  path          String    @db.VarChar(255)
+  status        String    @default("inactive") @db.VarChar(20)
+  tags          Json      @default("[]")
+  environment   Json      @default("{}")
+  createdBy     Int?      @map("created_by")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  lastDeployed  DateTime? @map("last_deployed")
+  config        Json      @default("{}")
+
+  user          User?      @relation(fields: [createdBy], references: [id])
+  containers    Container[]
+  configFiles   ConfigFile[]
+
+  @@map("projects")
+}
+
+model Container {
+  id            Int       @id @default(autoincrement())
+  projectId     Int       @map("project_id")
+  containerId   String?   @map("container_id") @db.VarChar(100)
+  name          String    @db.VarChar(100)
+  image         String    @db.VarChar(255)
+  status        String?   @db.VarChar(20)
+  ports         Json      @default("[]")
+  volumes       Json      @default("[]")
+  environment   Json      @default("{}")
+  networks      Json      @default("[]")
+  restartPolicy String?   @map("restart_policy") @db.VarChar(50)
+  labels        Json      @default("{}")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  startedAt     DateTime? @map("started_at")
+  config        Json      @default("{}")
+
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  metrics       Metric[]
+  healthCheck   HealthCheck?
+
+  @@map("containers")
+}
+
+model Schedule {
+  id             Int       @id @default(autoincrement())
+  name           String    @db.VarChar(100)
+  description    String?   @db.Text
+  cronExpression String    @map("cron_expression") @db.VarChar(100)
+  taskType       String    @map("task_type") @db.VarChar(50)
+  targetType     String    @map("target_type") @db.VarChar(50)
+  targetId       Int?      @map("target_id")
+  command        String?   @db.Text
+  enabled        Boolean   @default(true)
+  lastRun        DateTime? @map("last_run")
+  nextRun        DateTime? @map("next_run")
+  runCount       Int       @default(0) @map("run_count")
+  createdBy      Int?      @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  config         Json      @default("{}")
+
+  user           User?     @relation(fields: [createdBy], references: [id])
+  executions     ScheduleExecution[]
+
+  @@map("schedules")
+}
+
+model ScheduleExecution {
+  id          Int       @id @default(autoincrement())
+  scheduleId  Int       @map("schedule_id")
+  startedAt   DateTime  @default(now()) @map("started_at")
+  completedAt DateTime? @map("completed_at")
+  status      String?   @db.VarChar(20)
+  output      String?   @db.Text
+  error       String?   @db.Text
+  duration    Int?
+
+  schedule    Schedule  @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@map("schedule_executions")
+}
+
+model Metric {
+  id          Int      @id @default(autoincrement())
+  containerId Int      @map("container_id")
+  metricType  String   @map("metric_type") @db.VarChar(50)
+  value       Json
+  timestamp   DateTime @default(now())
+
+  container   Container @relation(fields: [containerId], references: [id])
+
+  @@index([containerId, timestamp])
+  @@index([metricType, timestamp])
+  @@map("metrics")
+}
+
+model Alert {
+  id                   Int       @id @default(autoincrement())
+  name                 String    @db.VarChar(100)
+  description          String?   @db.Text
+  metricType           String?   @map("metric_type") @db.VarChar(50)
+  targetType           String?   @map("target_type") @db.VarChar(50)
+  targetId             Int?      @map("target_id")
+  condition            Json
+  enabled              Boolean   @default(true)
+  notificationChannels Json      @default("[]") @map("notification_channels")
+  createdBy            Int?      @map("created_by")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  user                 User?     @relation(fields: [createdBy], references: [id])
+  events               AlertEvent[]
+
+  @@map("alerts")
+}
+
+model AlertEvent {
+  id          Int       @id @default(autoincrement())
+  alertId     Int       @map("alert_id")
+  triggeredAt DateTime  @default(now()) @map("triggered_at")
+  resolvedAt  DateTime? @map("resolved_at")
+  value       Json?
+  message     String?   @db.Text
+  notified    Boolean   @default(false)
+
+  alert       Alert     @relation(fields: [alertId], references: [id], onDelete: Cascade)
+
+  @@map("alert_events")
+}
+
+model HealthCheck {
+  id          Int    @id @default(autoincrement())
+  containerId Int    @unique @map("container_id")
+  test        String
+  interval    Int
+  timeout     Int
+  retries     Int
+  startPeriod Int?   @map("start_period")
+
+  container   Container @relation(fields: [containerId], references: [id], onDelete: Cascade)
+
+  @@map("health_checks")
+}
+
+model ConfigFile {
+  id           Int      @id @default(autoincrement())
+  projectId    Int      @map("project_id")
+  filePath     String   @map("file_path")
+  fileType     String   @map("file_type") @db.VarChar(50)
+  contentHash  String   @map("content_hash")
+  lastModified DateTime @map("last_modified")
+
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("config_files")
+}
+
+model AuditLog {
+  id           Int      @id @default(autoincrement())
+  userId       Int?     @map("user_id")
+  action       String   @db.VarChar(100)
+  resourceType String?  @map("resource_type") @db.VarChar(50)
+  resourceId   Int?     @map("resource_id")
+  details      Json?
+  ipAddress    String?  @map("ip_address") @db.VarChar(45)
+  userAgent    String?  @map("user_agent") @db.Text
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user         User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Setting {
+  key         String   @id @db.VarChar(100)
+  value       Json
+  description String?  @db.Text
+  updatedBy   Int?     @map("updated_by")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
+
+model Session {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  refreshToken String   @unique @map("refresh_token") @db.VarChar(500)
+  expiresAt    DateTime @map("expires_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+  ipAddress    String?  @map("ip_address") @db.VarChar(45)
+  userAgent    String?  @map("user_agent") @db.Text
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}

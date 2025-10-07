@@ -1,0 +1,54 @@
+================================================================================
+                    端口更改完成总结
+================================================================================
+
+✅ 所有文件已成功更新：5000 → 5001
+
+📋 更改清单:
+-----------
+1. 后端配置
+   ✓ backend/.env.example (PORT=5001)
+   ✓ backend/src/config/env.ts (默认端口 5001)
+
+2. Docker 配置
+   ✓ docker-compose.yml (端口映射、环境变量、健康检查)
+   ✓ .env.example (添加 BACKEND_PORT=5001 说明)
+
+3. 文档更新
+   ✓ README.md (5处更新)
+   ✓ QUICKSTART.md (11处更新)
+   ✓ PROJECT_SUMMARY.md (8处更新)
+   ✓ PORT_CHANGE_NOTES.md (新增完整说明文档)
+
+4. 脚本更新
+   ✓ scripts/setup.sh (输出信息更新)
+
+🎯 新的访问地址:
+---------------
+前端:        http://localhost:3000
+后端 API:    http://localhost:5001/api/v1
+健康检查:    http://localhost:5001/health
+WebSocket:   ws://localhost:5001
+
+⚠️  更改原因:
+------------
+macOS ControlCenter (AirPlay Receiver) 占用了 5000 端口
+
+🚀 快速启动:
+-----------
+cd /Users/luowei/projects/tools_repo/docker_containers/dockerAdmin
+chmod +x scripts/setup.sh
+./scripts/setup.sh
+
+# 访问
+curl http://localhost:5001/health
+
+📖 详细文档:
+-----------
+- PORT_CHANGE_NOTES.md - 完整的端口更改说明
+- README.md - 完整使用文档
+- QUICKSTART.md - 5分钟快速开始
+
+================================================================================
+所有更改已完成并验证 ✅
+================================================================================

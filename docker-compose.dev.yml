@@ -1,0 +1,8 @@
+# Development override - disables nginx to avoid port conflicts
+version: '3.8'
+
+services:
+  # Disable nginx in development (frontend and backend run on their own ports)
+  nginx:
+    profiles:
+      - production  # Only run when 'production' profile is activated
